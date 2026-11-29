@@ -256,10 +256,11 @@ test("post caption updates require a server-generated update timestamp", async (
   }));
 });
 
-test("following markers require a real target and a server timestamp", async () => {
+test("following markers require a real target, server timestamps, and a reciprocal follower marker", async () => {
   const alice = testEnvironment.authenticatedContext("alice").firestore();
   const bob = testEnvironment.authenticatedContext("bob").firestore();
   const following = doc(alice, "users", "alice", "following", "bob");
+  const follower = doc(alice, "users", "bob", "followers", "alice");
 
   await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
   await assertSucceeds(createUserWithUsername(bob, "bob", "bob_01"));
@@ -282,11 +283,80 @@ test("following markers require a real target and a server timestamp", async () 
     targetUid: "bob",
     createdAt: serverTimestamp(),
   }));
-
-  await assertSucceeds(setDoc(following, {
+  await assertFails(setDoc(following, {
     targetUid: "bob",
     createdAt: serverTimestamp(),
   }));
+  await assertFails(setDoc(follower, {
+    followerUid: "alice",
+    createdAt: serverTimestamp(),
+  }));
+
+  const followBatch = writeBatch(alice);
+  followBatch.set(following, {
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  });
+  followBatch.set(follower, {
+    followerUid: "alice",
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(followBatch.commit());
+});
+
+test("public follow markers must be removed atomically when unfollowing", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").firestore();
+  const bob = testEnvironment.authenticatedContext("bob").firestore();
+  const following = doc(alice, "users", "alice", "following", "bob");
+  const follower = doc(alice, "users", "bob", "followers", "alice");
+
+  await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
+  await assertSucceeds(createUserWithUsername(bob, "bob", "bob_01"));
+
+  const followBatch = writeBatch(alice);
+  followBatch.set(following, {
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  });
+  followBatch.set(follower, {
+    followerUid: "alice",
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(followBatch.commit());
+
+  await assertFails(deleteDoc(following));
+  await assertFails(deleteDoc(follower));
+
+  const unfollowBatch = writeBatch(alice);
+  unfollowBatch.delete(following);
+  unfollowBatch.delete(follower);
+  await assertSucceeds(unfollowBatch.commit());
+});
+
+test("private profiles cannot be followed through the public follow path", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").firestore();
+  const bob = testEnvironment.authenticatedContext("bob").firestore();
+  const following = doc(alice, "users", "alice", "following", "bob");
+  const follower = doc(alice, "users", "bob", "followers", "alice");
+
+  await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
+  await assertSucceeds(createUserWithUsername(bob, "bob", "bob_01"));
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "users", "bob"), {
+      isPrivate: true,
+    });
+  });
+
+  const followBatch = writeBatch(alice);
+  followBatch.set(following, {
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  });
+  followBatch.set(follower, {
+    followerUid: "alice",
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(followBatch.commit());
 });
 
 test("likes require an existing post and an immutable server-created timestamp", async () => {

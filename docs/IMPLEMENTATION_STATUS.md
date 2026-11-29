@@ -53,7 +53,7 @@ with a second Google account on another device.
 - Parts of the main shell still load legacy local demo state.
 - Story viewer tracking, story replies/highlights, and reliable expiry/media cleanup need work.
 - Direct-message attachments, read receipts, delivery state, and push notifications are incomplete.
-- Explore ranking, sharing, reporting, blocking, private-account access control, and privacy settings are incomplete.
+- Public follow/unfollow now writes reciprocal following/follower markers atomically, and direct follows to profiles with `isPrivate: true` are denied. Private follow-request UI/approval and read restrictions across Firestore, Storage, feed, stories, and reels remain incomplete.
 - Firestore/Storage rules and indexes have not been deployed to the target Firebase project. The emulator suite covers saved-post and direct-message rules; other collections and Storage rules still need broader security tests.
 - Like, comment, and follow notification Cloud Functions now exist in source and are covered by emulator integration tests; they are not deployed to the target Firebase project. Push notifications and trusted counter/moderation/cleanup workflows remain incomplete.
 - Pagination, upload progress/retry, image/video compression, thumbnails, offline behavior, and lifecycle cleanup need improvement.

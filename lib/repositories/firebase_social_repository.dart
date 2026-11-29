@@ -72,17 +72,48 @@ class FirebaseSocialRepository implements SocialRepository, MediaStorageReposito
     if (currentUid == targetUid) {
       throw ArgumentError('A user cannot follow their own account.');
     }
-    final target = await _users.doc(targetUid).get();
-    if (!target.exists) throw StateError('The target user does not exist.');
-    await _users.doc(currentUid).collection('following').doc(targetUid).set({
-      'createdAt': FieldValue.serverTimestamp(),
-      'targetUid': targetUid,
+
+    final targetRef = _users.doc(targetUid);
+    final followingRef = _users.doc(currentUid).collection('following').doc(targetUid);
+    final followerRef = targetRef.collection('followers').doc(currentUid);
+
+    await _db.runTransaction((transaction) async {
+      final target = await transaction.get(targetRef);
+      final following = await transaction.get(followingRef);
+      final follower = await transaction.get(followerRef);
+
+      if (!target.exists) {
+        throw StateError('The target user does not exist.');
+      }
+      if (following.exists && follower.exists) return;
+      if (target.data()?['isPrivate'] == true) {
+        throw StateError('PRIVATE_ACCOUNT_FOLLOW_REQUEST_REQUIRED');
+      }
+
+      // Keep both sides of the relationship in one atomic commit. Existing
+      // one-sided legacy relationships are repaired by creating only the
+      // missing marker.
+      if (!following.exists) {
+        transaction.set(followingRef, {
+          'createdAt': FieldValue.serverTimestamp(),
+          'targetUid': targetUid,
+        });
+      }
+      if (!follower.exists) {
+        transaction.set(followerRef, {
+          'createdAt': FieldValue.serverTimestamp(),
+          'followerUid': currentUid,
+        });
+      }
     });
   }
 
   @override
   Future<void> unfollowUser(String currentUid, String targetUid) async {
-    await _users.doc(currentUid).collection('following').doc(targetUid).delete();
+    final batch = _db.batch();
+    batch.delete(_users.doc(currentUid).collection('following').doc(targetUid));
+    batch.delete(_users.doc(targetUid).collection('followers').doc(currentUid));
+    await batch.commit();
   }
 
   @override

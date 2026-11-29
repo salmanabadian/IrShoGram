@@ -26,6 +26,11 @@ service cloud.firestore {
       return existsAfter(claimPath) && getAfter(claimPath).data.uid == uid;
     }
 
+    function canBeFollowedDirectly(targetUid) {
+      let targetPath = /databases/$(database)/documents/users/$(targetUid);
+      return exists(targetPath) && get(targetPath).data.get('isPrivate', false) == false;
+    }
+
     function validDisplayName(value) {
       return value is string
         && value.size() > 0
@@ -127,15 +132,31 @@ service cloud.firestore {
           && request.resource.data.targetUid == targetUid
           && request.resource.data.createdAt is timestamp
           && request.resource.data.createdAt == request.time
-          && exists(/databases/$(database)/documents/users/$(targetUid));
-        allow delete: if isOwner(uid);
+          && canBeFollowedDirectly(targetUid)
+          && existsAfter(/databases/$(database)/documents/users/$(targetUid)/followers/$(uid))
+          && getAfter(/databases/$(database)/documents/users/$(targetUid)/followers/$(uid)).data.followerUid == uid;
+        allow delete: if isOwner(uid)
+          && !existsAfter(/databases/$(database)/documents/users/$(targetUid)/followers/$(uid));
         allow update: if false;
       }
 
       match /followers/{followerUid} {
         allow read: if signedIn();
-        // Follower documents are maintained by trusted backend code.
-        allow write: if false;
+        allow create: if signedIn()
+          && request.auth.uid == followerUid
+          && followerUid != uid
+          && request.resource.data.keys().hasOnly(['createdAt', 'followerUid'])
+          && request.resource.data.keys().hasAll(['createdAt', 'followerUid'])
+          && request.resource.data.followerUid == followerUid
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.createdAt == request.time
+          && canBeFollowedDirectly(uid)
+          && existsAfter(/databases/$(database)/documents/users/$(followerUid)/following/$(uid))
+          && getAfter(/databases/$(database)/documents/users/$(followerUid)/following/$(uid)).data.targetUid == uid;
+        allow delete: if signedIn()
+          && request.auth.uid == followerUid
+          && !existsAfter(/databases/$(database)/documents/users/$(followerUid)/following/$(uid));
+        allow update: if false;
       }
 
       match /savedPosts/{postId} {
