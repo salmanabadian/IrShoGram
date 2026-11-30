@@ -15,6 +15,7 @@ import 'auth/auth_gate.dart';
 import 'features/online_feed.dart';
 import 'features/online_notifications.dart';
 import 'repositories/username_claims.dart';
+import 'repositories/firebase_social_repository.dart';
 import 'services/local_social_store.dart';
 
 const _previewMode = bool.fromEnvironment('IRSHOGRAM_PREVIEW', defaultValue: false);
@@ -94,6 +95,10 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   final _store = LocalSocialStore.instance;
+  FirebaseSocialRepository? _firebaseSocialRepository;
+
+  FirebaseSocialRepository get _socialRepository =>
+      _firebaseSocialRepository ??= FirebaseSocialRepository();
   final _picker = ImagePicker();
   final _searchController = TextEditingController();
   final _captionController = TextEditingController();
@@ -493,6 +498,7 @@ class _MainShellState extends State<MainShell> {
                 final username = data['username'] as String? ?? 'کاربر';
                 final name = data['displayName'] as String? ?? '';
                 final following = _following.contains(doc.id);
+                final isPrivate = data['isPrivate'] == true;
                 return ListTile(
                   leading: CircleAvatar(backgroundImage: (data['photoUrl'] as String?)?.isNotEmpty == true
                     ? NetworkImage(data['photoUrl'] as String) : null,
@@ -500,19 +506,42 @@ class _MainShellState extends State<MainShell> {
                   title: Text(username, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(name.isEmpty ? 'حساب IrShoGram' : name),
                   trailing: SizedBox(height: 32, child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: following ? const Color(0xFFEFEFEF) : const Color(0xFF0095F6), foregroundColor: following ? _igBlack : Colors.white, elevation: 0),
-                    onPressed: () async {
-                      final ref = FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser!.uid).collection('following').doc(doc.id);
+                    style: FilledButton.styleFrom(
+                      backgroundColor: following || isPrivate ? const Color(0xFFEFEFEF) : const Color(0xFF0095F6),
+                      foregroundColor: following || isPrivate ? _igBlack : Colors.white,
+                      elevation: 0,
+                    ),
+                    onPressed: isPrivate && !following ? null : () async {
+                      final currentUid = FirebaseAuth.instance.currentUser?.uid;
+                      if (currentUid == null) {
+                        _notice('برای دنبال‌کردن کاربران ابتدا وارد حساب شوید.');
+                        return;
+                      }
                       try {
                         if (following) {
-                          await ref.delete();
+                          await _socialRepository.unfollowUser(currentUid, doc.id);
                         } else {
-                          await ref.set({'createdAt': FieldValue.serverTimestamp(), 'targetUid': doc.id});
+                          await _socialRepository.followUser(currentUid, doc.id);
                         }
-                        if (mounted) setState(() { if (following) { _following.remove(doc.id); } else { _following.add(doc.id); } });
-                      } catch (error) { _notice('تغییر دنبال‌کردن انجام نشد: $error'); }
+                        if (mounted) {
+                          setState(() {
+                            if (following) {
+                              _following.remove(doc.id);
+                            } else if (!_following.contains(doc.id)) {
+                              _following.add(doc.id);
+                            }
+                          });
+                        }
+                      } catch (error) {
+                        final message = error.toString().contains('PRIVATE_ACCOUNT_FOLLOW_REQUEST_REQUIRED')
+                            ? 'این حساب خصوصی است؛ درخواست دنبال‌کردن هنوز فعال نشده است.'
+                            : 'تغییر دنبال‌کردن انجام نشد. اتصال اینترنت و دسترسی حساب را بررسی کنید.';
+                        _notice(message);
+                      }
                     },
-                    child: Text(following ? 'دنبال می‌کنید' : 'دنبال کردن'),
+                    child: Text(
+                      following ? 'دنبال می‌کنید' : isPrivate ? 'حساب خصوصی' : 'دنبال کردن',
+                    ),
                   )),
                   onTap: () => OnlineChatPage.open(context, doc.id, username),
                 );
