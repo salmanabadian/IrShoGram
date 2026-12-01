@@ -66,7 +66,7 @@ class _FollowRequestsPageState extends State<FollowRequestsPage> {
           }
           return ListView.separated(
             itemCount: docs.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final request = docs[index];
               final requesterUid = request.id;
