@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import 'auth/auth_gate.dart';
+import 'features/follow_requests_page.dart';
 import 'features/online_feed.dart';
 import 'features/online_notifications.dart';
 import 'repositories/username_claims.dart';
@@ -499,50 +500,108 @@ class _MainShellState extends State<MainShell> {
                 final name = data['displayName'] as String? ?? '';
                 final following = _following.contains(doc.id);
                 final isPrivate = data['isPrivate'] == true;
+                final currentUid = FirebaseAuth.instance.currentUser?.uid;
+                final Widget followAction;
+                if (currentUid == null) {
+                  followAction = const SizedBox(
+                    height: 32,
+                    child: FilledButton(onPressed: null, child: Text('ورود لازم است')),
+                  );
+                } else {
+                  final followingRef = FirebaseFirestore.instance
+                      .collection('users').doc(currentUid)
+                      .collection('following').doc(doc.id);
+                  followAction = StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    stream: followingRef.snapshots(),
+                    builder: (context, followingSnapshot) {
+                      final isFollowing = followingSnapshot.data?.exists ?? following;
+                      if (followingSnapshot.hasError) {
+                        return const SizedBox(
+                          height: 32,
+                          child: FilledButton(onPressed: null, child: Text('نامشخص')),
+                        );
+                      }
+                      if (isPrivate && !isFollowing) {
+                        final requestRef = FirebaseFirestore.instance
+                            .collection('users').doc(doc.id)
+                            .collection('followRequests').doc(currentUid);
+                        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                          stream: requestRef.snapshots(),
+                          builder: (context, requestSnapshot) {
+                            final requested = requestSnapshot.data?.exists == true;
+                            return SizedBox(
+                              height: 32,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: requested
+                                      ? const Color(0xFFEFEFEF)
+                                      : const Color(0xFF0095F6),
+                                  foregroundColor: requested ? _igBlack : Colors.white,
+                                  elevation: 0,
+                                ),
+                                onPressed: requestSnapshot.hasError ? null : () async {
+                                  try {
+                                    if (requested) {
+                                      await _socialRepository.cancelFollowRequest(currentUid, doc.id);
+                                    } else {
+                                      await _socialRepository.requestFollow(currentUid, doc.id);
+                                    }
+                                  } catch (_) {
+                                    _notice('درخواست دنبال‌کردن انجام نشد. دوباره تلاش کنید.');
+                                  }
+                                },
+                                child: Text(requested ? 'لغو درخواست' : 'درخواست دنبال‌کردن'),
+                              ),
+                            );
+                          },
+                        );
+                      }
+                      return SizedBox(
+                        height: 32,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: isFollowing
+                                ? const Color(0xFFEFEFEF)
+                                : const Color(0xFF0095F6),
+                            foregroundColor: isFollowing ? _igBlack : Colors.white,
+                            elevation: 0,
+                          ),
+                          onPressed: () async {
+                            try {
+                              if (isFollowing) {
+                                await _socialRepository.unfollowUser(currentUid, doc.id);
+                              } else {
+                                await _socialRepository.followUser(currentUid, doc.id);
+                              }
+                              if (mounted) {
+                                setState(() {
+                                  if (isFollowing) {
+                                    _following.remove(doc.id);
+                                  } else if (!_following.contains(doc.id)) {
+                                    _following.add(doc.id);
+                                  }
+                                });
+                              }
+                            } catch (error) {
+                              final message = error.toString().contains('PRIVATE_ACCOUNT_FOLLOW_REQUEST_REQUIRED')
+                                  ? 'این حساب خصوصی است؛ درخواست دنبال‌کردن ارسال کنید.'
+                                  : 'تغییر دنبال‌کردن انجام نشد. اتصال اینترنت و دسترسی حساب را بررسی کنید.';
+                              _notice(message);
+                            }
+                          },
+                          child: Text(isFollowing ? 'دنبال می‌کنید' : 'دنبال کردن'),
+                        ),
+                      );
+                    },
+                  );
+                }
                 return ListTile(
                   leading: CircleAvatar(backgroundImage: (data['photoUrl'] as String?)?.isNotEmpty == true
                     ? NetworkImage(data['photoUrl'] as String) : null,
                     child: (data['photoUrl'] as String?)?.isNotEmpty == true ? null : Text(username.isEmpty ? '?' : username[0].toUpperCase())),
                   title: Text(username, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(name.isEmpty ? 'حساب IrShoGram' : name),
-                  trailing: SizedBox(height: 32, child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: following || isPrivate ? const Color(0xFFEFEFEF) : const Color(0xFF0095F6),
-                      foregroundColor: following || isPrivate ? _igBlack : Colors.white,
-                      elevation: 0,
-                    ),
-                    onPressed: isPrivate && !following ? null : () async {
-                      final currentUid = FirebaseAuth.instance.currentUser?.uid;
-                      if (currentUid == null) {
-                        _notice('برای دنبال‌کردن کاربران ابتدا وارد حساب شوید.');
-                        return;
-                      }
-                      try {
-                        if (following) {
-                          await _socialRepository.unfollowUser(currentUid, doc.id);
-                        } else {
-                          await _socialRepository.followUser(currentUid, doc.id);
-                        }
-                        if (mounted) {
-                          setState(() {
-                            if (following) {
-                              _following.remove(doc.id);
-                            } else if (!_following.contains(doc.id)) {
-                              _following.add(doc.id);
-                            }
-                          });
-                        }
-                      } catch (error) {
-                        final message = error.toString().contains('PRIVATE_ACCOUNT_FOLLOW_REQUEST_REQUIRED')
-                            ? 'این حساب خصوصی است؛ درخواست دنبال‌کردن هنوز فعال نشده است.'
-                            : 'تغییر دنبال‌کردن انجام نشد. اتصال اینترنت و دسترسی حساب را بررسی کنید.';
-                        _notice(message);
-                      }
-                    },
-                    child: Text(
-                      following ? 'دنبال می‌کنید' : isPrivate ? 'حساب خصوصی' : 'دنبال کردن',
-                    ),
-                  )),
+                  trailing: followAction,
                   onTap: () => OnlineChatPage.open(context, doc.id, username),
                 );
               }).toList());
@@ -971,7 +1030,19 @@ class SettingsPage extends StatelessWidget {
       _section('حساب شما', [
         const ListTile(leading: Icon(Icons.account_circle_outlined), title: Text('مرکز حساب‌ها'), subtitle: Text('رمز عبور، امنیت و اطلاعات شخصی'), trailing: Icon(Icons.chevron_right)),
         const ListTile(leading: Icon(Icons.person_outline), title: Text('جزئیات شخصی'), trailing: Icon(Icons.chevron_right)),
-        const ListTile(leading: Icon(Icons.lock_outline), title: Text('حریم خصوصی حساب'), subtitle: Text('مدیریت خصوصی یا عمومی بودن حساب'), trailing: Icon(Icons.chevron_right)),
+        ListTile(
+          leading: const Icon(Icons.person_add_alt_1_outlined),
+          title: const Text('درخواست‌های دنبال‌کردن'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            final uid = FirebaseAuth.instance.currentUser?.uid;
+            if (uid == null) return;
+            Navigator.push(context, MaterialPageRoute(
+              builder: (_) => FollowRequestsPage(ownerUid: uid),
+            ));
+          },
+        ),
+        const ListTile(leading: Icon(Icons.lock_outline), title: Text('حریم خصوصی حساب'), subtitle: Text('تنظیم حساب خصوصی پس از تکمیل محافظت رسانه فعال می‌شود'), trailing: Icon(Icons.chevron_right)),
       ]),
       _section('نحوه استفاده از IrShoGram', [
         const ListTile(leading: Icon(Icons.bookmark_border), title: Text('ذخیره‌شده‌ها'), trailing: Icon(Icons.chevron_right)),
@@ -987,7 +1058,7 @@ class SettingsPage extends StatelessWidget {
       ]),
       _section('بیشتر', [
         const ListTile(leading: Icon(Icons.help_outline), title: Text('راهنما'), trailing: Icon(Icons.chevron_right)),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('درباره IrShoGram'), subtitle: Text('نسخه اولیه محلی؛ قابلیت‌های آنلاین پس از اتصال سرور فعال می‌شوند.')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('درباره IrShoGram'), subtitle: Text('نسخه توسعه متصل به Firebase؛ برخی قابلیت‌ها هنوز در حال تکمیل هستند.')),
       ]),
       _section('نشست کاربری', [
         ListTile(
