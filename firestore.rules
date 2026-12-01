@@ -31,6 +31,14 @@ service cloud.firestore {
       return exists(targetPath) && get(targetPath).data.get('isPrivate', false) == false;
     }
 
+    function hasPendingFollowRequest(ownerUid, requesterUid) {
+      let requestPath = /databases/$(database)/documents/users/$(ownerUid)/followRequests/$(requesterUid);
+      return exists(requestPath)
+        && get(requestPath).data.requesterUid == requesterUid
+        && get(requestPath).data.targetUid == ownerUid
+        && !existsAfter(requestPath);
+    }
+
     function validDisplayName(value) {
       return value is string
         && value.size() > 0
@@ -123,16 +131,40 @@ service cloud.firestore {
           )
         );
 
+      match /followRequests/{requesterUid} {
+        allow read: if signedIn() && (isOwner(uid) || request.auth.uid == requesterUid);
+        allow create: if signedIn()
+          && requesterUid == request.auth.uid
+          && requesterUid != uid
+          && request.resource.data.keys().hasOnly(['requesterUid', 'targetUid', 'createdAt'])
+          && request.resource.data.keys().hasAll(['requesterUid', 'targetUid', 'createdAt'])
+          && request.resource.data.requesterUid == requesterUid
+          && request.resource.data.targetUid == uid
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.get('isPrivate', false) == true
+          && !exists(/databases/$(database)/documents/users/$(uid)/followers/$(requesterUid))
+          && !exists(/databases/$(database)/documents/users/$(requesterUid)/following/$(uid));
+        allow update: if false;
+        allow delete: if signedIn() && (isOwner(uid) || request.auth.uid == requesterUid);
+      }
+
       match /following/{targetUid} {
         allow read: if signedIn();
-        allow create: if isOwner(uid)
-          && targetUid != uid
+        allow create: if targetUid != uid
           && request.resource.data.keys().hasOnly(['createdAt', 'targetUid'])
           && request.resource.data.keys().hasAll(['createdAt', 'targetUid'])
           && request.resource.data.targetUid == targetUid
           && request.resource.data.createdAt is timestamp
           && request.resource.data.createdAt == request.time
-          && canBeFollowedDirectly(targetUid)
+          && (
+            (isOwner(uid) && canBeFollowedDirectly(targetUid))
+            || (
+              request.auth.uid == targetUid
+              && hasPendingFollowRequest(targetUid, uid)
+            )
+          )
           && existsAfter(/databases/$(database)/documents/users/$(targetUid)/followers/$(uid))
           && getAfter(/databases/$(database)/documents/users/$(targetUid)/followers/$(uid)).data.followerUid == uid;
         allow delete: if isOwner(uid)
@@ -142,15 +174,16 @@ service cloud.firestore {
 
       match /followers/{followerUid} {
         allow read: if signedIn();
-        allow create: if signedIn()
-          && request.auth.uid == followerUid
-          && followerUid != uid
+        allow create: if followerUid != uid
           && request.resource.data.keys().hasOnly(['createdAt', 'followerUid'])
           && request.resource.data.keys().hasAll(['createdAt', 'followerUid'])
           && request.resource.data.followerUid == followerUid
           && request.resource.data.createdAt is timestamp
           && request.resource.data.createdAt == request.time
-          && canBeFollowedDirectly(uid)
+          && (
+            (request.auth.uid == followerUid && canBeFollowedDirectly(uid))
+            || (isOwner(uid) && hasPendingFollowRequest(uid, followerUid))
+          )
           && existsAfter(/databases/$(database)/documents/users/$(followerUid)/following/$(uid))
           && getAfter(/databases/$(database)/documents/users/$(followerUid)/following/$(uid)).data.targetUid == uid;
         allow delete: if signedIn()
