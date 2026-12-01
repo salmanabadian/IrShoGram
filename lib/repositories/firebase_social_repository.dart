@@ -109,6 +109,75 @@ class FirebaseSocialRepository implements SocialRepository, MediaStorageReposito
   }
 
   @override
+  Future<void> requestFollow(String requesterUid, String targetUid) async {
+    if (requesterUid == targetUid) {
+      throw ArgumentError('A user cannot request to follow their own account.');
+    }
+
+    final targetRef = _users.doc(targetUid);
+    final requestRef = targetRef.collection('followRequests').doc(requesterUid);
+    await _db.runTransaction((transaction) async {
+      final target = await transaction.get(targetRef);
+      final request = await transaction.get(requestRef);
+      if (!target.exists) {
+        throw StateError('The target user does not exist.');
+      }
+      if (target.data()?['isPrivate'] != true) {
+        throw StateError('FOLLOW_REQUEST_REQUIRES_PRIVATE_ACCOUNT');
+      }
+      if (request.exists) return;
+      transaction.set(requestRef, {
+        'requesterUid': requesterUid,
+        'targetUid': targetUid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  @override
+  Future<void> cancelFollowRequest(String requesterUid, String targetUid) async {
+    await _users.doc(targetUid).collection('followRequests').doc(requesterUid).delete();
+  }
+
+  @override
+  Future<void> approveFollowRequest(String ownerUid, String requesterUid) async {
+    if (ownerUid == requesterUid) {
+      throw ArgumentError('A user cannot approve their own follow request.');
+    }
+
+    final requestRef = _users.doc(ownerUid).collection('followRequests').doc(requesterUid);
+    final followingRef = _users.doc(requesterUid).collection('following').doc(ownerUid);
+    final followerRef = _users.doc(ownerUid).collection('followers').doc(requesterUid);
+
+    await _db.runTransaction((transaction) async {
+      final request = await transaction.get(requestRef);
+      final following = await transaction.get(followingRef);
+      final follower = await transaction.get(followerRef);
+      if (!request.exists) {
+        throw StateError('FOLLOW_REQUEST_NOT_FOUND');
+      }
+      if (!following.exists) {
+        transaction.set(followingRef, {
+          'createdAt': FieldValue.serverTimestamp(),
+          'targetUid': ownerUid,
+        });
+      }
+      if (!follower.exists) {
+        transaction.set(followerRef, {
+          'createdAt': FieldValue.serverTimestamp(),
+          'followerUid': requesterUid,
+        });
+      }
+      transaction.delete(requestRef);
+    });
+  }
+
+  @override
+  Future<void> rejectFollowRequest(String ownerUid, String requesterUid) async {
+    await _users.doc(ownerUid).collection('followRequests').doc(requesterUid).delete();
+  }
+
+  @override
   Future<void> unfollowUser(String currentUid, String targetUid) async {
     final batch = _db.batch();
     batch.delete(_users.doc(currentUid).collection('following').doc(targetUid));
