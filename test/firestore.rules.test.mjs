@@ -53,6 +53,10 @@ function usernameRef(database, username) {
   return doc(database, "usernames", username.toLowerCase());
 }
 
+function followRequestRef(database, ownerUid, requesterUid) {
+  return doc(database, "users", ownerUid, "followRequests", requesterUid);
+}
+
 function validUserProfile(uid = "alice", username = "alice_01") {
   return {
     uid,
@@ -357,6 +361,133 @@ test("private profiles cannot be followed through the public follow path", async
     createdAt: serverTimestamp(),
   });
   await assertFails(followBatch.commit());
+});
+
+test("private follow requests are participant-only, server-timestamped, and cancellable", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").firestore();
+  const bob = testEnvironment.authenticatedContext("bob").firestore();
+  const charlie = testEnvironment.authenticatedContext("charlie").firestore();
+
+  await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
+  await assertSucceeds(createUserWithUsername(bob, "bob", "bob_01"));
+  await assertSucceeds(createUserWithUsername(charlie, "charlie", "charlie_01"));
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "users", "bob"), { isPrivate: true });
+  });
+
+  const request = followRequestRef(alice, "bob", "alice");
+  await assertFails(setDoc(request, {
+    requesterUid: "alice",
+    targetUid: "bob",
+    createdAt: Timestamp.fromMillis(0),
+  }));
+  await assertFails(setDoc(request, {
+    requesterUid: "charlie",
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(request, {
+    requesterUid: "alice",
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(getDoc(request));
+  await assertSucceeds(getDoc(followRequestRef(bob, "bob", "alice")));
+  await assertFails(getDoc(followRequestRef(charlie, "bob", "alice")));
+  await assertFails(updateDoc(request, { targetUid: "charlie" }));
+  await assertFails(setDoc(followRequestRef(alice, "alice", "alice"), {
+    requesterUid: "alice",
+    targetUid: "alice",
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(followRequestRef(alice, "charlie", "alice"), {
+    requesterUid: "alice",
+    targetUid: "charlie",
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(deleteDoc(request));
+});
+
+test("only the private account owner can reject a follow request", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").firestore();
+  const bob = testEnvironment.authenticatedContext("bob").firestore();
+  const charlie = testEnvironment.authenticatedContext("charlie").firestore();
+
+  await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
+  await assertSucceeds(createUserWithUsername(bob, "bob", "bob_01"));
+  await assertSucceeds(createUserWithUsername(charlie, "charlie", "charlie_01"));
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "users", "bob"), { isPrivate: true });
+  });
+
+  const request = followRequestRef(alice, "bob", "alice");
+  await assertSucceeds(setDoc(request, {
+    requesterUid: "alice",
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(deleteDoc(followRequestRef(charlie, "bob", "alice")));
+  await assertSucceeds(deleteDoc(followRequestRef(bob, "bob", "alice")));
+});
+
+test("private follow approval atomically creates reciprocal markers and consumes the request", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").firestore();
+  const bob = testEnvironment.authenticatedContext("bob").firestore();
+  const request = followRequestRef(alice, "bob", "alice");
+  const following = doc(alice, "users", "alice", "following", "bob");
+  const follower = doc(bob, "users", "bob", "followers", "alice");
+
+  await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
+  await assertSucceeds(createUserWithUsername(bob, "bob", "bob_01"));
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "users", "bob"), { isPrivate: true });
+  });
+  await assertSucceeds(setDoc(request, {
+    requesterUid: "alice",
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  }));
+
+  const requesterAttempt = writeBatch(alice);
+  requesterAttempt.set(following, {
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  });
+  requesterAttempt.set(follower, {
+    followerUid: "alice",
+    createdAt: serverTimestamp(),
+  });
+  requesterAttempt.delete(request);
+  await assertFails(requesterAttempt.commit());
+
+  const approvalWithoutConsumingRequest = writeBatch(bob);
+  approvalWithoutConsumingRequest.set(following, {
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  });
+  approvalWithoutConsumingRequest.set(follower, {
+    followerUid: "alice",
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(approvalWithoutConsumingRequest.commit());
+
+  const approval = writeBatch(bob);
+  approval.set(following, {
+    targetUid: "bob",
+    createdAt: serverTimestamp(),
+  });
+  approval.set(follower, {
+    followerUid: "alice",
+    createdAt: serverTimestamp(),
+  });
+  approval.delete(followRequestRef(bob, "bob", "alice"));
+  await assertSucceeds(approval.commit());
+
+  assert.equal((await getDoc(following)).exists(), true);
+  assert.equal((await getDoc(follower)).exists(), true);
+  assert.equal((await getDoc(request)).exists(), false);
 });
 
 test("likes require an existing post and an immutable server-created timestamp", async () => {
