@@ -14,6 +14,10 @@ abstract class SocialRepository {
   Future<List<UserProfile>> searchUsers(String query, {int limit = 20});
 
   Future<void> followUser(String currentUid, String targetUid);
+  Future<void> requestFollow(String requesterUid, String targetUid);
+  Future<void> cancelFollowRequest(String requesterUid, String targetUid);
+  Future<void> approveFollowRequest(String ownerUid, String requesterUid);
+  Future<void> rejectFollowRequest(String ownerUid, String requesterUid);
   Future<void> unfollowUser(String currentUid, String targetUid);
   Future<bool> isFollowing(String currentUid, String targetUid);
   Future<int> followerCount(String uid);
