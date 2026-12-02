@@ -436,8 +436,11 @@ test("private follow approval atomically creates reciprocal markers and consumes
   const alice = testEnvironment.authenticatedContext("alice").firestore();
   const bob = testEnvironment.authenticatedContext("bob").firestore();
   const request = followRequestRef(alice, "bob", "alice");
+  const requestForBob = followRequestRef(bob, "bob", "alice");
   const following = doc(alice, "users", "alice", "following", "bob");
-  const follower = doc(bob, "users", "bob", "followers", "alice");
+  const follower = doc(alice, "users", "bob", "followers", "alice");
+  const followingForBob = doc(bob, "users", "alice", "following", "bob");
+  const followerForBob = doc(bob, "users", "bob", "followers", "alice");
 
   await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
   await assertSucceeds(createUserWithUsername(bob, "bob", "bob_01"));
@@ -463,26 +466,26 @@ test("private follow approval atomically creates reciprocal markers and consumes
   await assertFails(requesterAttempt.commit());
 
   const approvalWithoutConsumingRequest = writeBatch(bob);
-  approvalWithoutConsumingRequest.set(following, {
+  approvalWithoutConsumingRequest.set(followingForBob, {
     targetUid: "bob",
     createdAt: serverTimestamp(),
   });
-  approvalWithoutConsumingRequest.set(follower, {
+  approvalWithoutConsumingRequest.set(followerForBob, {
     followerUid: "alice",
     createdAt: serverTimestamp(),
   });
   await assertFails(approvalWithoutConsumingRequest.commit());
 
   const approval = writeBatch(bob);
-  approval.set(following, {
+  approval.set(followingForBob, {
     targetUid: "bob",
     createdAt: serverTimestamp(),
   });
-  approval.set(follower, {
+  approval.set(followerForBob, {
     followerUid: "alice",
     createdAt: serverTimestamp(),
   });
-  approval.delete(followRequestRef(bob, "bob", "alice"));
+  approval.delete(requestForBob);
   await assertSucceeds(approval.commit());
 
   assert.equal((await getDoc(following)).exists(), true);
