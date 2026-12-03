@@ -1,6 +1,6 @@
 # IrShoGram implementation status
 
-Last reviewed: 2026-12-01
+Last reviewed: 2026-12-03
 Active development branch: `firebase-foundation`
 Default branch: `main`
 Open pull request: #1 (not merged)
@@ -27,10 +27,10 @@ Open pull request: #1 (not merged)
 
 ## CI and APK evidence
 
-Latest verified GitHub Actions runs on 2026-11-27:
+Latest verified GitHub Actions runs on 2026-12-03:
 
-- [Run #290 — branch push](https://github.com/salmanabadian/IrShoGram/actions/runs/45972126187), commit `df654e0`: Flutter analysis/tests, Firestore, Storage, and Cloud Functions emulator tests passed. The preview APK and Firebase-configured APK were built and uploaded.
-- [Run #291 — pull request](https://github.com/salmanabadian/IrShoGram/actions/runs/45972137060), commit `df654e0`: Flutter analysis/tests, Firestore, Storage, and Cloud Functions emulator tests passed. The preview APK was built and uploaded; the Firebase-configured APK is intentionally skipped on pull requests.
+- [Run #313 — branch push](https://github.com/salmanabadian/IrShoGram/actions/runs/46854010913), commit `290b8af`: Flutter analysis/tests, Firestore, Storage, and Cloud Functions emulator tests passed. The preview APK and Firebase-configured APK were built and uploaded.
+- [Run #314 — pull request](https://github.com/salmanabadian/IrShoGram/actions/runs/46854020113), commit `290b8af`: Flutter analysis/tests, Firestore, Storage, and Cloud Functions emulator tests passed. The preview APK was built and uploaded; the Firebase-configured APK is intentionally skipped on pull requests.
 
 These results prove CI produced APK artifacts; they do not prove Google login,
 media upload, or cross-device behavior on a physical device. No Firebase rules
