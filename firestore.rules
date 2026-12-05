@@ -85,10 +85,10 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
-          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'createdAt', 'updatedAt'
+          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
-          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'createdAt', 'updatedAt'
+          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.uid == uid
         && validUsername(request.resource.data.username)
@@ -96,16 +96,17 @@ service cloud.firestore {
         && validDisplayName(request.resource.data.displayName)
         && validText(request.resource.data.bio, 300)
         && validProfilePhoto(request.resource.data.photoUrl)
+        && (!('isPrivate' in request.resource.data) || request.resource.data.isPrivate is bool)
         && request.resource.data.createdAt is timestamp
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.updatedAt == request.time;
       allow update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
-          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'createdAt', 'updatedAt'
+          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
-          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'createdAt', 'updatedAt'
+          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -120,6 +121,7 @@ service cloud.firestore {
         && validDisplayName(request.resource.data.displayName)
         && validText(request.resource.data.bio, 300)
         && validProfilePhoto(request.resource.data.photoUrl)
+        && (!('isPrivate' in request.resource.data) || request.resource.data.isPrivate is bool)
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.updatedAt == request.time;
       allow delete: if isOwner(uid)
