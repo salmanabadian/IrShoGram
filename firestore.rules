@@ -110,7 +110,7 @@ service cloud.firestore {
         ])
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'username', 'displayName', 'bio', 'photoUrl', 'updatedAt'
+          'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'updatedAt'
         ])
         && validUsername(request.resource.data.username)
         && hasUsernameClaim(uid, request.resource.data.username)
