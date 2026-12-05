@@ -337,6 +337,29 @@ test("public follow markers must be removed atomically when unfollowing", async 
   await assertSucceeds(unfollowBatch.commit());
 });
 
+test("profile privacy is an optional boolean controlled only by the profile owner", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").firestore();
+  const bob = testEnvironment.authenticatedContext("bob").firestore();
+
+  await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
+  await assertSucceeds(updateDoc(userRef(alice), {
+    isPrivate: true,
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(userRef(alice), {
+    isPrivate: false,
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(userRef(alice), {
+    isPrivate: "private",
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(userRef(bob, "alice"), {
+    isPrivate: true,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test("private profiles cannot be followed through the public follow path", async () => {
   const alice = testEnvironment.authenticatedContext("alice").firestore();
   const bob = testEnvironment.authenticatedContext("bob").firestore();
