@@ -88,7 +88,7 @@ service cloud.firestore {
           'uid', 'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
-          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'createdAt', 'updatedAt'
+          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.uid == uid
         && validUsername(request.resource.data.username)
@@ -106,7 +106,7 @@ service cloud.firestore {
           'uid', 'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
-          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'isPrivate', 'createdAt', 'updatedAt'
+          'uid', 'username', 'displayName', 'bio', 'photoUrl', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
