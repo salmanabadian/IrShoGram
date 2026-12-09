@@ -952,3 +952,33 @@ test("notifications are private to their recipient and only the read flag is mut
     },
   ));
 });
+
+
+test("profile creation supports an optional boolean privacy flag and legacy public profiles", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").firestore();
+  const bob = testEnvironment.authenticatedContext("bob").firestore();
+
+  // Existing clients omit isPrivate; the model defaults those profiles to public.
+  await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
+  const legacyProfile = await assertSucceeds(getDoc(userRef(alice)));
+  assert.equal(Object.hasOwn(legacyProfile.data(), "isPrivate"), false);
+
+  const privateBatch = writeBatch(bob);
+  privateBatch.set(userRef(bob, "bob"), {
+    ...validUserProfile("bob", "bob_01"),
+    isPrivate: true,
+  });
+  privateBatch.set(usernameRef(bob, "bob_01"), { uid: "bob" });
+  await assertSucceeds(privateBatch.commit());
+  const privateProfile = await assertSucceeds(getDoc(userRef(bob, "bob")));
+  assert.equal(privateProfile.data().isPrivate, true);
+
+  const charlie = testEnvironment.authenticatedContext("charlie").firestore();
+  const invalidBatch = writeBatch(charlie);
+  invalidBatch.set(userRef(charlie, "charlie"), {
+    ...validUserProfile("charlie", "charlie_01"),
+    isPrivate: "true",
+  });
+  invalidBatch.set(usernameRef(charlie, "charlie_01"), { uid: "charlie" });
+  await assertFails(invalidBatch.commit());
+});
