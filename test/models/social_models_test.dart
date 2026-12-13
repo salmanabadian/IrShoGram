@@ -48,6 +48,20 @@ void main() {
     });
     expect(privateProfile.isPrivate, isTrue);
     expect(privateProfile.toMap()['isPrivate'], isTrue);
+
+    expect(
+      () => UserProfile.fromMap({
+        'uid': 'malformed-user',
+        'username': 'malformed',
+        'displayName': 'Malformed',
+        'bio': '',
+        'photoUrl': null,
+        'isPrivate': 'true',
+        'createdAt': now,
+        'updatedAt': now,
+      }),
+      throwsA(isA<TypeError>()),
+    );
   });
 
   test('SocialPost serializes supported media types', () {
