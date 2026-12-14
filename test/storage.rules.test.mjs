@@ -16,6 +16,7 @@ import {
 
 const projectId = "demo-irshogram-rules";
 const smallImage = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+const replacementImage = new Uint8Array([0xff, 0xd8, 0xff, 0xd9, 0x01]);
 let testEnvironment;
 
 before(async () => {
@@ -125,4 +126,27 @@ test("only authenticated users can read social media, and only owners can delete
   await assertFails(getBytes(ref(anonymous, path)));
   await assertFails(deleteObject(ref(bob, path)));
   await assertSucceeds(deleteObject(ref(alice, path)));
+});
+
+test("only the media owner can replace an existing object", async () => {
+  const path = "posts/alice/existing.jpg";
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await uploadBytes(ref(context.storage(), path), smallImage, {
+      contentType: "image/jpeg",
+    });
+  });
+
+  const alice = testEnvironment.authenticatedContext("alice").storage();
+  const bob = testEnvironment.authenticatedContext("bob").storage();
+
+  await assertFails(uploadBytes(
+    ref(bob, path),
+    replacementImage,
+    { contentType: "image/jpeg" },
+  ));
+  await assertSucceeds(uploadBytes(
+    ref(alice, path),
+    replacementImage,
+    { contentType: "image/jpeg" },
+  ));
 });
