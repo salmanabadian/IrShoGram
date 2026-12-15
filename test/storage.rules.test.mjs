@@ -108,24 +108,34 @@ test("media uploads reject unsupported MIME types and files at the size limit", 
 });
 
 test("only authenticated users can read social media, and only owners can delete it", async () => {
-  const path = "posts/alice/shared.jpg";
+  const paths = [
+    "users/alice/profile/avatar.jpg",
+    "posts/alice/shared.jpg",
+    "stories/alice/story.jpg",
+    "reels/alice/reel.mp4",
+  ];
+
   await testEnvironment.withSecurityRulesDisabled(async (context) => {
-    await uploadBytes(ref(context.storage(), path), smallImage, {
-      contentType: "image/jpeg",
-    });
+    for (const path of paths) {
+      await uploadBytes(ref(context.storage(), path), smallImage, {
+        contentType: path.endsWith(".mp4") ? "video/mp4" : "image/jpeg",
+      });
+    }
   });
 
   const alice = testEnvironment.authenticatedContext("alice").storage();
   const bob = testEnvironment.authenticatedContext("bob").storage();
   const anonymous = testEnvironment.unauthenticatedContext().storage();
 
-  await assertSucceeds(getBytes(ref(alice, path)));
-  // Public social-media reads are currently available to signed-in users.
-  // Private-account media authorization remains a separate unfinished task.
-  await assertSucceeds(getBytes(ref(bob, path)));
-  await assertFails(getBytes(ref(anonymous, path)));
-  await assertFails(deleteObject(ref(bob, path)));
-  await assertSucceeds(deleteObject(ref(alice, path)));
+  for (const path of paths) {
+    // Current policy intentionally permits signed-in reads. Private-account
+    // media authorization remains unfinished and must be implemented separately.
+    await assertSucceeds(getBytes(ref(alice, path)));
+    await assertSucceeds(getBytes(ref(bob, path)));
+    await assertFails(getBytes(ref(anonymous, path)));
+    await assertFails(deleteObject(ref(bob, path)));
+    await assertSucceeds(deleteObject(ref(alice, path)));
+  }
 });
 
 test("only the media owner can replace an existing object", async () => {
