@@ -61,6 +61,24 @@ test("owners can upload images and videos only into their own media paths", asyn
   ));
 });
 
+test("anonymous clients cannot upload into any social media path", async () => {
+  const anonymous = testEnvironment.unauthenticatedContext().storage();
+  const paths = [
+    ["users/alice/profile/anonymous.jpg", "image/jpeg"],
+    ["posts/alice/anonymous.jpg", "image/jpeg"],
+    ["stories/alice/anonymous.jpg", "image/jpeg"],
+    ["reels/alice/anonymous.mp4", "video/mp4"],
+  ];
+
+  for (const [path, contentType] of paths) {
+    await assertFails(uploadBytes(
+      ref(anonymous, path),
+      smallImage,
+      { contentType },
+    ));
+  }
+});
+
 test("clients cannot upload media into another user's storage path", async () => {
   const alice = testEnvironment.authenticatedContext("alice").storage();
 
