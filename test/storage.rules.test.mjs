@@ -156,25 +156,36 @@ test("only authenticated users can read social media, and only owners can delete
   }
 });
 
-test("only the media owner can replace an existing object", async () => {
-  const path = "posts/alice/existing.jpg";
+test("only the media owner can replace an existing object in every media path", async () => {
+  const paths = [
+    "users/alice/profile/existing.jpg",
+    "posts/alice/existing.jpg",
+    "stories/alice/existing.jpg",
+    "reels/alice/existing.mp4",
+  ];
+
   await testEnvironment.withSecurityRulesDisabled(async (context) => {
-    await uploadBytes(ref(context.storage(), path), smallImage, {
-      contentType: "image/jpeg",
-    });
+    for (const path of paths) {
+      await uploadBytes(ref(context.storage(), path), smallImage, {
+        contentType: path.endsWith(".mp4") ? "video/mp4" : "image/jpeg",
+      });
+    }
   });
 
   const alice = testEnvironment.authenticatedContext("alice").storage();
   const bob = testEnvironment.authenticatedContext("bob").storage();
 
-  await assertFails(uploadBytes(
-    ref(bob, path),
-    replacementImage,
-    { contentType: "image/jpeg" },
-  ));
-  await assertSucceeds(uploadBytes(
-    ref(alice, path),
-    replacementImage,
-    { contentType: "image/jpeg" },
-  ));
+  for (const path of paths) {
+    const contentType = path.endsWith(".mp4") ? "video/mp4" : "image/jpeg";
+    await assertFails(uploadBytes(
+      ref(bob, path),
+      replacementImage,
+      { contentType },
+    ));
+    await assertSucceeds(uploadBytes(
+      ref(alice, path),
+      replacementImage,
+      { contentType },
+    ));
+  }
 });
