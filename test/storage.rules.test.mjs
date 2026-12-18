@@ -123,6 +123,21 @@ test("media uploads reject unsupported MIME types and files at the size limit", 
     smallImage,
     { contentType: "image/jpeg" },
   ));
+  await assertFails(uploadBytes(
+    ref(alice, "users/alice/profile/vector.svg"),
+    smallImage,
+    { contentType: "image/svg+xml" },
+  ));
+  await assertFails(uploadBytes(
+    ref(alice, "posts/alice/animated.gif"),
+    smallImage,
+    { contentType: "image/gif" },
+  ));
+  await assertFails(uploadBytes(
+    ref(alice, "reels/alice/unsupported.avi"),
+    smallImage,
+    { contentType: "video/x-msvideo" },
+  ));
 });
 
 test("only authenticated users can read social media, and only owners can delete it", async () => {
