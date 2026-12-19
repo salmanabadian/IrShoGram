@@ -7,6 +7,7 @@ class UserProfile {
     required this.displayName,
     this.bio = '',
     this.photoUrl,
+    this.isPrivate = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -16,6 +17,7 @@ class UserProfile {
   final String displayName;
   final String bio;
   final String? photoUrl;
+  final bool isPrivate;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -25,6 +27,7 @@ class UserProfile {
         displayName: _requiredString(map, 'displayName'),
         bio: map['bio'] as String? ?? '',
         photoUrl: map['photoUrl'] as String?,
+        isPrivate: map['isPrivate'] as bool? ?? false,
         createdAt: parseDateTimeValue(map['createdAt'], fieldName: 'createdAt'),
         updatedAt: parseDateTimeValue(map['updatedAt'], fieldName: 'updatedAt'),
       );
@@ -35,6 +38,7 @@ class UserProfile {
         'displayName': displayName,
         'bio': bio,
         'photoUrl': photoUrl,
+        'isPrivate': isPrivate,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
       };

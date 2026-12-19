@@ -20,6 +20,48 @@ void main() {
     expect(restored.uid, 'user-1');
     expect(restored.username, 'irsho');
     expect(restored.createdAt, now);
+    expect(restored.isPrivate, isFalse);
+    expect(profile.toMap()['isPrivate'], isFalse);
+  });
+
+  test('legacy profiles default to public and explicit privacy survives parsing', () {
+    final legacyProfile = UserProfile.fromMap({
+      'uid': 'legacy-user',
+      'username': 'legacy',
+      'displayName': 'Legacy',
+      'bio': '',
+      'photoUrl': null,
+      'createdAt': now,
+      'updatedAt': now,
+    });
+    expect(legacyProfile.isPrivate, isFalse);
+
+    final privateProfile = UserProfile.fromMap({
+      'uid': 'private-user',
+      'username': 'private',
+      'displayName': 'Private',
+      'bio': '',
+      'photoUrl': null,
+      'isPrivate': true,
+      'createdAt': now,
+      'updatedAt': now,
+    });
+    expect(privateProfile.isPrivate, isTrue);
+    expect(privateProfile.toMap()['isPrivate'], isTrue);
+
+    expect(
+      () => UserProfile.fromMap({
+        'uid': 'malformed-user',
+        'username': 'malformed',
+        'displayName': 'Malformed',
+        'bio': '',
+        'photoUrl': null,
+        'isPrivate': 'true',
+        'createdAt': now,
+        'updatedAt': now,
+      }),
+      throwsA(isA<TypeError>()),
+    );
   });
 
   test('SocialPost serializes supported media types', () {
