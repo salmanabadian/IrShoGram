@@ -61,6 +61,24 @@ test("owners can upload images and videos only into their own media paths", asyn
   ));
 });
 
+test("owners can upload every supported image and video MIME type", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").storage();
+  const supportedUploads = [
+    ["users/alice/profile/avatar.png", "image/png"],
+    ["posts/alice/post.webp", "image/webp"],
+    ["stories/alice/story.mov", "video/quicktime"],
+    ["reels/alice/reel.mov", "video/quicktime"],
+  ];
+
+  for (const [path, contentType] of supportedUploads) {
+    await assertSucceeds(uploadBytes(
+      ref(alice, path),
+      smallImage,
+      { contentType },
+    ));
+  }
+});
+
 test("anonymous clients cannot upload into any social media path", async () => {
   const anonymous = testEnvironment.unauthenticatedContext().storage();
   const paths = [
