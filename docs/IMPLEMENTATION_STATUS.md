@@ -73,3 +73,21 @@ with a second Google account on another device.
 6. Verify the approved launcher image before replacing the generic icon.
 7. Run CI, install the APK on a physical device, and perform cross-device acceptance tests.
 8. Configure production release signing before public distribution.
+
+
+## Verified development update — 2026-12-20
+
+- Reviewed the current open PR #1 head on `firebase-foundation`: commit `c8ed472ba63867e77ffb5e0e8267386449f0403f`. The PR remains open against `main`; it has not been merged.
+- Confirmed Push workflow [Run #346](https://github.com/salmanabadian/IrShoGram/actions/runs/50469038188) completed successfully. Flutter Analyze, Flutter Test, Firestore/Storage/Functions emulator tests, preview APK build/upload, Firebase configuration validation, and Firebase-configured APK build/upload all completed successfully.
+- Confirmed Pull Request workflow [Run #347](https://github.com/salmanabadian/IrShoGram/actions/runs/50469041833) completed successfully. Flutter Analyze, Flutter Test, Firestore/Storage/Functions emulator tests, and preview APK build/upload passed. Firebase-configured APK steps were skipped as intended for pull-request events.
+- The current Storage rules accept only JPEG/PNG/WebP images and MP4/QuickTime videos; emulator tests cover supported formats, rejected SVG/GIF/AVI, authenticated reads, anonymous denial, owner-only deletion/replacement, and ownership of uploads.
+- These are CI/emulator results only. They do not prove Google sign-in or media behavior on a physical device. No Firebase rules/functions were deployed, no secrets were changed, and no merge to `main` occurred.
+- The private-account limitation remains: Firestore post reads and Storage media reads are still available to any signed-in user, and Firebase download-token URLs do not provide authenticated per-follower authorization. Keep the privacy toggle disabled until a complete authenticated media-delivery design and matching Firestore/Storage rules are implemented and tested.
+
+## Next verified priorities
+
+1. Remove legacy local/demo data paths from production-facing screens without changing the preview-only experience; first identify every production call site and add regression coverage.
+2. Design authenticated private-media delivery before changing read rules. Do not rely on Firebase download-token URLs as private authorization.
+3. Complete saved-post UI, message attachments/read receipts, story view tracking/replies, account switching/deletion, and push delivery.
+4. Perform physical-device Google sign-in/session/sign-out and two-device acceptance tests; CI APK success is not device evidence.
+5. Configure production release signing only after the owner supplies and approves a secure signing process.
