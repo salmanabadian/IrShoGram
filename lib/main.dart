@@ -18,6 +18,7 @@ import 'features/online_notifications.dart';
 import 'repositories/username_claims.dart';
 import 'repositories/firebase_social_repository.dart';
 import 'services/local_social_store.dart';
+import 'core/runtime_mode.dart';
 
 const _previewMode = bool.fromEnvironment('IRSHOGRAM_PREVIEW', defaultValue: false);
 
@@ -116,6 +117,11 @@ class _MainShellState extends State<MainShell> {
 
   String get _username => _profile['username'] ?? 'irshogram_user';
 
+  bool get _useFirebase => shouldUseFirebaseBackend(
+    previewMode: _previewMode,
+    requested: _useFirebase,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -130,7 +136,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _load() async {
-    if (!widget.useFirebase) {
+    if (!_useFirebase) {
       final results = await Future.wait([
         _store.loadPosts(),
         _store.loadStories(),
@@ -280,9 +286,9 @@ class _MainShellState extends State<MainShell> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('ایجاد محتوای جدید', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
-          ListTile(dense: true, visualDensity: VisualDensity.compact, leading: const Icon(Icons.photo_outlined), title: const Text('ایجاد پست'), onTap: () { Navigator.pop(ctx); if (widget.useFirebase) { OnlinePostComposer.create(context); } else { _chooseMedia(kind: 'post'); } }),
-          ListTile(dense: true, visualDensity: VisualDensity.compact, leading: const Icon(Icons.add_circle_outline), title: const Text('استوری عکس یا ویدیو'), onTap: () { Navigator.pop(ctx); if (widget.useFirebase) { OnlineStoriesStrip.createStory(context); } else { _chooseMedia(kind: 'story'); } }),
-          ListTile(dense: true, visualDensity: VisualDensity.compact, leading: const Icon(Icons.video_library_outlined), title: const Text('ساخت ریلز'), onTap: () { Navigator.pop(ctx); if (widget.useFirebase) { OnlinePostComposer.create(context, asReel: true); } else { _chooseMedia(kind: 'reel'); } }),
+          ListTile(dense: true, visualDensity: VisualDensity.compact, leading: const Icon(Icons.photo_outlined), title: const Text('ایجاد پست'), onTap: () { Navigator.pop(ctx); if (_useFirebase) { OnlinePostComposer.create(context); } else { _chooseMedia(kind: 'post'); } }),
+          ListTile(dense: true, visualDensity: VisualDensity.compact, leading: const Icon(Icons.add_circle_outline), title: const Text('استوری عکس یا ویدیو'), onTap: () { Navigator.pop(ctx); if (_useFirebase) { OnlineStoriesStrip.createStory(context); } else { _chooseMedia(kind: 'story'); } }),
+          ListTile(dense: true, visualDensity: VisualDensity.compact, leading: const Icon(Icons.video_library_outlined), title: const Text('ساخت ریلز'), onTap: () { Navigator.pop(ctx); if (_useFirebase) { OnlinePostComposer.create(context, asReel: true); } else { _chooseMedia(kind: 'reel'); } }),
         ]),
       )),
     );
@@ -456,7 +462,7 @@ class _MainShellState extends State<MainShell> {
     ]);
   }
 
-  Widget _homePage() => widget.useFirebase
+  Widget _homePage() => _useFirebase
       ? Column(children: [
           const OnlineStoriesStrip(),
           const Divider(height: 1, color: _igBorder),
@@ -472,7 +478,7 @@ class _MainShellState extends State<MainShell> {
         ]);
 
   Widget _searchPage() {
-    if (!widget.useFirebase) return const Center(child: Text('جستجو در حالت آزمایش رابط کاربری'));
+    if (!_useFirebase) return const Center(child: Text('جستجو در حالت آزمایش رابط کاربری'));
     final query = _searchController.text.trim().replaceFirst(RegExp(r'^@'), '');
     final usersQuery = FirebaseFirestore.instance.collection('users')
         .orderBy('username')
@@ -618,12 +624,12 @@ class _MainShellState extends State<MainShell> {
     )));
   }
 
-  Widget _messagesPage() => widget.useFirebase ? const OnlineMessagesPage() : const Center(child: Text('پیام‌ها در حالت آزمایش رابط کاربری'));
+  Widget _messagesPage() => _useFirebase ? const OnlineMessagesPage() : const Center(child: Text('پیام‌ها در حالت آزمایش رابط کاربری'));
 
-  Widget _reelsPage() => widget.useFirebase ? const OnlineReelsPage() : const Center(child: Text('ریلز در حالت آزمایش رابط کاربری'));
+  Widget _reelsPage() => _useFirebase ? const OnlineReelsPage() : const Center(child: Text('ریلز در حالت آزمایش رابط کاربری'));
 
   Widget _profilePage() {
-    if (!widget.useFirebase) return Center(child: Text(_username));
+    if (!_useFirebase) return Center(child: Text(_username));
     return ListView(padding: EdgeInsets.zero, children: [
       Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 12), child: Row(children: [
         Text(_username, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: _igBlack)),
@@ -735,7 +741,7 @@ class _MainShellState extends State<MainShell> {
   Widget _stat(String number, String label) => Column(children: [Text(number, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)), Text(label, style: const TextStyle(fontSize: 12))]);
 
   Future<void> _showNotifications() async {
-    if (widget.useFirebase) {
+    if (_useFirebase) {
       await OnlineNotificationsSheet.show(context);
       return;
     }
@@ -815,7 +821,7 @@ class _MainShellState extends State<MainShell> {
           style: TextStyle(fontSize: _tab == 0 ? 27 : 19, fontWeight: FontWeight.w800, fontStyle: _tab == 0 ? FontStyle.italic : FontStyle.normal, letterSpacing: _tab == 0 ? -.9 : 0, color: _igBlack)),
         centerTitle: true,
         leading: _tab == 0 ? IconButton(tooltip: 'اعلان‌ها', onPressed: _showNotifications, icon: const Icon(Icons.favorite_border, color: _igBlack, size: 27)) : null,
-        actions: _tab == 0 ? [IconButton(tooltip: 'ایجاد', onPressed: widget.useFirebase ? () => OnlinePostComposer.create(context) : _createMenu, icon: const Icon(Icons.add, size: 29, color: _igBlack))] : null,
+        actions: _tab == 0 ? [IconButton(tooltip: 'ایجاد', onPressed: _useFirebase ? () => OnlinePostComposer.create(context) : _createMenu, icon: const Icon(Icons.add, size: 29, color: _igBlack))] : null,
       ),
       body: Directionality(textDirection: TextDirection.rtl, child: IndexedStack(index: _tab, children: pages)),
       bottomNavigationBar: SafeArea(top: false, child: Container(
