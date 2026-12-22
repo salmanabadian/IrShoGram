@@ -119,7 +119,7 @@ class _MainShellState extends State<MainShell> {
 
   bool get _useFirebase => shouldUseFirebaseBackend(
     previewMode: _previewMode,
-    requested: _useFirebase,
+    requested: widget.useFirebase,
   );
 
   @override
