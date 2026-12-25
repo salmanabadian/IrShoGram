@@ -326,7 +326,7 @@ class _OnlineSavedPostTile extends StatelessWidget {
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حذف از ذخیره‌شده‌ها انجام نشد: $error')),
+          const SnackBar(content: Text('حذف از ذخیره‌شده‌ها انجام نشد. دوباره تلاش کنید.')),
         );
       }
     }
