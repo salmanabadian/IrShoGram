@@ -173,10 +173,12 @@ class _OnlinePostActions extends StatelessWidget {
                       'savedAt': FieldValue.serverTimestamp(),
                     });
                   }
-                } catch (error) {
+                } catch (_) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('ذخیره پست انجام نشد: $error')),
+                      const SnackBar(
+                        content: Text('ذخیره پست انجام نشد. دوباره تلاش کنید.'),
+                      ),
                     );
                   }
                 }
