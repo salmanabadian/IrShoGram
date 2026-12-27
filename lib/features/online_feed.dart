@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/user_facing_errors.dart';
 import '../models/messaging.dart';
 import '../repositories/firebase_social_repository.dart';
 
@@ -31,7 +32,7 @@ class OnlineFeedPage extends StatelessWidget {
         if (snapshot.hasError) {
           return Center(child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('بارگذاری پست‌ها از سرور انجام نشد.\n${snapshot.error}', textAlign: TextAlign.center),
+            child: Text('بارگذاری پست‌ها از سرور انجام نشد. دوباره تلاش کنید.', textAlign: TextAlign.center),
           ));
         }
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -325,11 +326,10 @@ class _OnlineSavedPostTile extends StatelessWidget {
           .collection('savedPosts')
           .doc(postId)
           .delete();
-    } catch (error) {
+    } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('حذف از ذخیره‌شده‌ها انجام نشد. دوباره تلاش کنید.')),
-        );
+          SnackBar(content: Text(safeOperationFailure('حذف از ذخیره‌شده‌ها'))),
       }
     }
   }
@@ -623,8 +623,8 @@ class OnlinePostComposer {
       messenger.showSnackBar(SnackBar(content: Text(asReel
         ? 'ریلز با موفقیت در سرور منتشر شد.'
         : 'پست با موفقیت در سرور منتشر شد.')));
-    } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('انتشار پست ناموفق بود: $error')));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(safeOperationFailure(asReel ? 'انتشار ریلز' : 'انتشار پست'))));
     } finally {
       caption.dispose();
     }
@@ -700,8 +700,8 @@ class OnlineStoriesStrip extends StatelessWidget {
         'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
       });
       messenger.showSnackBar(const SnackBar(content: Text('استوری برای ۲۴ ساعت منتشر شد.')));
-    } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('انتشار استوری ناموفق بود: $error')));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(safeOperationFailure('انتشار استوری'))));
     }
   }
 }
@@ -796,7 +796,7 @@ class OnlineReelsPage extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: reels,
       builder: (context, snapshot) {
-        if (snapshot.hasError) return Center(child: Text('بارگذاری ریلزها ناموفق بود: ${snapshot.error}'));
+        if (snapshot.hasError) return Center(child: Text('بارگذاری ریلزها انجام نشد. دوباره تلاش کنید.'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
         if (docs.isEmpty) { return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -865,7 +865,7 @@ class OnlineMessagesPage extends StatelessWidget {
       Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: conversations,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text('بارگذاری پیام‌ها ناموفق بود: ${snapshot.error}'));
+          if (snapshot.hasError) return Center(child: Text('بارگذاری پیام‌ها انجام نشد. دوباره تلاش کنید.'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
           final docs = snapshot.data!.docs;
           if (docs.isEmpty) { return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -968,8 +968,8 @@ class _OnlineChatPageState extends State<OnlineChatPage> {
         ),
       );
       _controller.clear();
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ارسال پیام ناموفق بود: $error')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(safeOperationFailure('ارسال پیام'))));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -987,7 +987,7 @@ class _OnlineChatPageState extends State<OnlineChatPage> {
         Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: messages,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return Center(child: Text('دریافت پیام‌ها ناموفق بود: ${snapshot.error}'));
+            if (snapshot.hasError) return Center(child: Text('دریافت پیام‌ها انجام نشد. دوباره تلاش کنید.'));
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final docs = snapshot.data!.docs;
             if (docs.isEmpty) return const Center(child: Text('هنوز پیامی وجود ندارد. اولین پیام را بفرستید.'));
