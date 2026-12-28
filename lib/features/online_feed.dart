@@ -330,6 +330,7 @@ class _OnlineSavedPostTile extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(safeOperationFailure('حذف از ذخیره‌شده‌ها'))),
+        );
       }
     }
   }
