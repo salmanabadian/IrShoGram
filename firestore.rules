@@ -96,7 +96,7 @@ service cloud.firestore {
         && validDisplayName(request.resource.data.displayName)
         && validText(request.resource.data.bio, 300)
         && validProfilePhoto(request.resource.data.photoUrl)
-        && (!('isPrivate' in request.resource.data) || request.resource.data.isPrivate is bool)
+        && (!('isPrivate' in request.resource.data) || request.resource.data.isPrivate == false)
         && request.resource.data.createdAt is timestamp
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt is timestamp
@@ -121,7 +121,7 @@ service cloud.firestore {
         && validDisplayName(request.resource.data.displayName)
         && validText(request.resource.data.bio, 300)
         && validProfilePhoto(request.resource.data.photoUrl)
-        && (!('isPrivate' in request.resource.data) || request.resource.data.isPrivate is bool)
+        && request.resource.data.get('isPrivate', false) == resource.data.get('isPrivate', false)
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.updatedAt == request.time;
       allow delete: if isOwner(uid)

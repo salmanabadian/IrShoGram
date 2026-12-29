@@ -337,12 +337,12 @@ test("public follow markers must be removed atomically when unfollowing", async 
   await assertSucceeds(unfollowBatch.commit());
 });
 
-test("profile privacy is an optional boolean controlled only by the profile owner", async () => {
+test("profile privacy cannot be enabled before private-content reads are enforced", async () => {
   const alice = testEnvironment.authenticatedContext("alice").firestore();
   const bob = testEnvironment.authenticatedContext("bob").firestore();
 
   await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
-  await assertSucceeds(updateDoc(userRef(alice), {
+  await assertFails(updateDoc(userRef(alice), {
     isPrivate: true,
     updatedAt: serverTimestamp(),
   }));
@@ -969,9 +969,7 @@ test("profile creation supports an optional boolean privacy flag and legacy publ
     isPrivate: true,
   });
   privateBatch.set(usernameRef(bob, "bob_01"), { uid: "bob" });
-  await assertSucceeds(privateBatch.commit());
-  const privateProfile = await assertSucceeds(getDoc(userRef(bob, "bob")));
-  assert.equal(privateProfile.data().isPrivate, true);
+  await assertFails(privateBatch.commit());
 
   const charlie = testEnvironment.authenticatedContext("charlie").firestore();
   const invalidBatch = writeBatch(charlie);
