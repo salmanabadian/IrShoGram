@@ -981,26 +981,19 @@ test("profile creation supports an optional boolean privacy flag and legacy publ
   await assertFails(invalidBatch.commit());
 });
 
-test("only the profile owner can toggle the optional privacy flag", async () => {
+test("profile owners cannot enable private mode before content access is protected", async () => {
   const alice = testEnvironment.authenticatedContext("alice").firestore();
   const bob = testEnvironment.authenticatedContext("bob").firestore();
   const profile = userRef(alice);
 
   await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
 
-  await assertSucceeds(updateDoc(profile, {
+  await assertFails(updateDoc(profile, {
     isPrivate: true,
     updatedAt: serverTimestamp(),
   }));
-  let snapshot = await assertSucceeds(getDoc(profile));
-  assert.equal(snapshot.data().isPrivate, true);
-
-  await assertSucceeds(updateDoc(profile, {
-    isPrivate: false,
-    updatedAt: serverTimestamp(),
-  }));
-  snapshot = await assertSucceeds(getDoc(profile));
-  assert.equal(snapshot.data().isPrivate, false);
+  const snapshot = await assertSucceeds(getDoc(profile));
+  assert.equal(snapshot.data().isPrivate ?? false, false);
 
   await assertFails(updateDoc(userRef(bob, "alice"), {
     isPrivate: true,
