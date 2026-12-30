@@ -341,6 +341,12 @@ class _OnlineSavedPostTile extends StatelessWidget {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: post.snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return ListTile(
+            leading: const Icon(Icons.cloud_off_outlined, color: _muted),
+            title: Text(safeOperationFailure('بارگذاری پست ذخیره‌شده')),
+          );
+        }
         if (!snapshot.hasData) {
           return const ListTile(
             leading: SizedBox(
