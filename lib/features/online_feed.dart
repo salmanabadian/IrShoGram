@@ -248,9 +248,29 @@ class _OnlinePostActions extends StatelessWidget {
             IconButton(icon: const Icon(Icons.send), onPressed: () async {
               final text = controller.text.trim();
               if (text.isEmpty) return;
-              final user = FirebaseAuth.instance.currentUser!;
-              await comments.add({'authorId': user.uid, 'text': text, 'createdAt': FieldValue.serverTimestamp()});
-              controller.clear();
+              final user = FirebaseAuth.instance.currentUser;
+              if (user == null) {
+                if (sheetContext.mounted) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(content: Text(safeOperationFailure('ارسال دیدگاه'))),
+                  );
+                }
+                return;
+              }
+              try {
+                await comments.add({
+                  'authorId': user.uid,
+                  'text': text,
+                  'createdAt': FieldValue.serverTimestamp(),
+                });
+                if (sheetContext.mounted) controller.clear();
+              } catch (_) {
+                if (sheetContext.mounted) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(content: Text(safeOperationFailure('ارسال دیدگاه'))),
+                  );
+                }
+              }
             }),
           ]),
         ])),
