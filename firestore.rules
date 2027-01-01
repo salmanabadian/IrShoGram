@@ -31,6 +31,21 @@ service cloud.firestore {
       return exists(targetPath) && get(targetPath).data.get('isPrivate', false) == false;
     }
 
+    function canViewFollowGraph(uid) {
+      let userPath = /databases/$(database)/documents/users/$(uid);
+      let approvedFollowerPath = /databases/$(database)/documents/users/$(uid)/followers/$(request.auth.uid);
+      return signedIn() && (
+        isOwner(uid)
+        || (
+          exists(userPath)
+          && (
+            get(userPath).data.get('isPrivate', false) == false
+            || exists(approvedFollowerPath)
+          )
+        )
+      );
+    }
+
     function hasPendingFollowRequest(ownerUid, requesterUid) {
       let requestPath = /databases/$(database)/documents/users/$(ownerUid)/followRequests/$(requesterUid);
       return exists(requestPath)
@@ -153,7 +168,7 @@ service cloud.firestore {
       }
 
       match /following/{targetUid} {
-        allow read: if signedIn();
+        allow read: if canViewFollowGraph(uid);
         allow create: if targetUid != uid
           && request.resource.data.keys().hasOnly(['createdAt', 'targetUid'])
           && request.resource.data.keys().hasAll(['createdAt', 'targetUid'])
@@ -175,7 +190,7 @@ service cloud.firestore {
       }
 
       match /followers/{followerUid} {
-        allow read: if signedIn();
+        allow read: if canViewFollowGraph(uid);
         allow create: if followerUid != uid
           && request.resource.data.keys().hasOnly(['createdAt', 'followerUid'])
           && request.resource.data.keys().hasAll(['createdAt', 'followerUid'])
