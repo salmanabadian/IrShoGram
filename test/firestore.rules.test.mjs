@@ -360,6 +360,35 @@ test("profile privacy cannot be enabled before private-content reads are enforce
   }));
 });
 
+test("private follow graphs are visible only to the owner and approved followers", async () => {
+  const alice = testEnvironment.authenticatedContext("alice").firestore();
+  const bob = testEnvironment.authenticatedContext("bob").firestore();
+  const charlie = testEnvironment.authenticatedContext("charlie").firestore();
+
+  await assertSucceeds(createUserWithUsername(alice, "alice", "alice_01"));
+  await assertSucceeds(createUserWithUsername(bob, "bob", "bob_01"));
+  await assertSucceeds(createUserWithUsername(charlie, "charlie", "charlie_01"));
+
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    const database = context.firestore();
+    await updateDoc(doc(database, "users", "alice"), { isPrivate: true });
+    await setDoc(doc(database, "users", "alice", "followers", "bob"), {
+      followerUid: "bob",
+      createdAt: Timestamp.now(),
+    });
+    await setDoc(doc(database, "users", "alice", "following", "bob"), {
+      targetUid: "bob",
+      createdAt: Timestamp.now(),
+    });
+  });
+
+  await assertSucceeds(getDoc(doc(alice, "users", "alice", "followers", "bob")));
+  await assertSucceeds(getDoc(doc(bob, "users", "alice", "followers", "bob")));
+  await assertSucceeds(getDoc(doc(bob, "users", "alice", "following", "bob")));
+  await assertFails(getDoc(doc(charlie, "users", "alice", "followers", "bob")));
+  await assertFails(getDoc(doc(charlie, "users", "alice", "following", "bob")));
+});
+
 test("private profiles cannot be followed through the public follow path", async () => {
   const alice = testEnvironment.authenticatedContext("alice").firestore();
   const bob = testEnvironment.authenticatedContext("bob").firestore();
