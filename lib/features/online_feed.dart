@@ -798,8 +798,16 @@ class _OnlineStoryViewer extends StatelessWidget {
           Positioned(top: 22, left: 10, child: Row(children: [
             if (own) IconButton(
               onPressed: () async {
-                await FirebaseFirestore.instance.collection('stories').doc(story.id).delete();
-                if (context.mounted) Navigator.pop(context);
+                try {
+                  await FirebaseFirestore.instance.collection('stories').doc(story.id).delete();
+                  if (context.mounted) Navigator.pop(context);
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(safeOperationFailure('حذف استوری'))),
+                    );
+                  }
+                }
               },
               icon: const Icon(Icons.delete_outline, color: Colors.white),
             ),
